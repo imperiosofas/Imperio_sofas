@@ -154,3 +154,89 @@ desta etapa: deploy `ec73c43` "Ready" (só o projeto do time reportou — a land
 | 2FA nas contas                                                                         | você e o cliente                                                 |
 | `CRON_SECRET` do staging provavelmente vazio/curto (rota 503)                          | você (opcional; `pg_cron` já expira pedidos)                     |
 | Valor de `RESEND_API_KEY` no staging                                                   | NÃO VERIFICADO — será tratado na etapa 2 (homologação de e-mail) |
+
+---
+
+## Atualização 27/11 — Etapa A executada
+
+**Removidas do projeto Vercel de staging** (`imperio-sofas`, time "Imperio Sofas"), conferindo
+projeto, nome e ambiente no diálogo antes de cada confirmação:
+
+| Variável                        | Ambiente             | Gerenciada pela integração |
+| ------------------------------- | -------------------- | -------------------------- |
+| `SUPABASE_JWT_SECRET`           | Production           | sim                        |
+| `SUPABASE_SERVICE_ROLE_KEY`     | Production e Preview | não (criada à mão)         |
+| `SUPABASE_ANON_KEY`             | Production           | sim                        |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Production           | sim                        |
+| `SUPABASE_URL`                  | Production           | sim                        |
+
+**Preservadas:** `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` (a pedido, embora não usada
+na Vercel), `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e a integração
+Supabase. A lista proposta tinha 6 itens; o 6º era `SUPABASE_PUBLISHABLE_KEY`, mantido por
+instrução.
+
+**Deploy:** Redeploy do `76aee25` (mesmo código) confirmado pelo responsável com código de
+verificação da Vercel; "Ready" em 1 min 8 s.
+
+**Smoke test no staging (após o redeploy):** 22 páginas (celular e desktop) sem erro de
+console, sem requisição falha e sem rolagem horizontal; rotas protegidas redirecionam para
+login (`/carrinho`, `/checkout`, `/conta/*`, `/admin/*`); 404 corretos; API do carrinho
+responde (`authenticated:false`); busca de CEP real responde 200; webhook sem assinatura 401;
+imagens 200; 12 produtos listados em `/loja`; landing 200.
+
+**Fluxos com login no staging:** não executados no endereço `imperio-sofas-woad.vercel.app`
+(regra: só digito credenciais de teste em endereço com rótulo de teste no nome). Cobertos
+pela suíte E2E QA local com o mesmo código e o mesmo banco TESTE (resultado abaixo) — o que
+muda entre local e staging são só as variáveis, e nenhuma das removidas é lida pelo código.
+
+**Regressão local (27/11, mesmo código, banco TESTE):** 169/169 testes unitários, build OK,
+E2E QA **92 PASS, 0 FAIL** (cadastro/login, catálogo, busca, favoritos, carrinho, checkout
+com retirada e pedido pendente, conta, troca de senha, admin, upload, erros), limpeza sem
+resíduo (pedidos 2/2, produtos 63/63).
+
+## Etapa B — proposta detalhada (NÃO executada, aguardando autorização)
+
+### O que seria desativado
+
+Supabase TESTE (`qsafyqsskwbjnailgoev`) → Settings → API Keys → **Legacy API keys** →
+**Disable JWT-based API keys**. Afeta exatamente duas chaves:
+
+| Chave                   | Tipo                                    | Poder                                   |
+| ----------------------- | --------------------------------------- | --------------------------------------- |
+| `anon` (legada)         | JWT assinado com o segredo HS256 antigo | igual à chave publicável (respeita RLS) |
+| `service_role` (legada) | JWT assinado com o segredo HS256 antigo | **ignora RLS** (acesso total)           |
+
+Não afeta: as chaves novas `sb_publishable_…` e `sb_secret_…` (as que o site usa), as sessões
+de usuário (assinadas hoje com a chave ECC P-256), o painel do Supabase, Storage, Auth e o
+`pg_cron`.
+
+### Quem poderia depender das chaves legadas (verificado em 26–27/11)
+
+| Possível dependente                      | Situação                                                                        | Evidência                                        |
+| ---------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Site (Next.js)                           | **não usa** — lê `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` e `SUPABASE_SECRET_KEY` | busca em todo o código                           |
+| Variáveis da Vercel staging              | legadas **removidas** na etapa A                                                | lista atual da Vercel                            |
+| Scripts do repositório e de QA           | **não usam** — só `SUPABASE_PUBLISHABLE_KEY`/`SUPABASE_SECRET_KEY`              | busca em `scripts/`, `tests/`, scripts de QA     |
+| `.env.local` (máquina local)             | só chaves novas                                                                 | nomes das variáveis                              |
+| Função de borda `email-password-mfa`     | não usa chave nenhuma (stub que responde 410)                                   | `supabase/functions/email-password-mfa/index.ts` |
+| Chamadas a funções do Supabase pelo site | nenhuma                                                                         | sem `functions.invoke` no código                 |
+| Realtime                                 | não usado                                                                       | sem `.channel(` no código                        |
+| Integração Supabase da Vercel            | fornece `SUPABASE_SECRET_KEY` (formato novo) — não depende das legadas          | lista de variáveis                               |
+| Serviços externos (automação, apps, BI)  | **nenhum conhecido**                                                            | **NÃO VERIFICADO** fora do repositório           |
+
+### Como validar depois de desativar
+
+1. Smoke test do staging (mesmo roteiro da etapa A).
+2. Suíte E2E QA local (login, carrinho, checkout simulado, admin, upload).
+3. Supabase → Logs → API: procurar erros 401 com chave legada nas 24 h seguintes.
+
+### Recuperação se algo falhar
+
+- **Imediata e reversível:** Settings → API Keys → Legacy API keys → **Re-enable JWT-based
+  API keys**. As mesmas chaves voltam a funcionar (não são trocadas).
+- Nenhum dado é alterado; não há migração envolvida.
+
+### Etapa C (continua sem autorização)
+
+Revogar a chave HS256 "Previous" em Settings → JWT Keys. **Irreversível**: invalida qualquer
+token assinado com o segredo antigo, inclusive as chaves legadas. Só depois de B validada.
