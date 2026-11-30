@@ -515,3 +515,9 @@ O aviso de hidratação observado no Brave aponta exclusivamente para `cz-shortc
 - Fluxos (`scripts/audit/qa`, Local→TESTE): 47 PASS, 0 FAIL, estoque e preço restaurados.
 - Limitação: a chave secreta do staging não foi exercitada por fluxo hospedado. Registro
   completo: `docs/production/SUPABASE_VERCEL_INTEGRATION_AUDIT.md` §7.
+
+## Produção — smoke test de 30/11/2026
+
+- `https://imperio-sofas-prod.vercel.app`: páginas públicas 200, produto inexistente 404, foto 200 `image/webp`, webhook 503 (pagamento não configurado), `x-vercel-id` em `gru1`.
+- Banco de produção: 42 migrações, 32 tabelas com RLS, bucket privado, cron ativo, `checkout_enabled=false`; catálogo 8/63/105/122.
+- Cadastro real do admin no site de produção com e-mail de confirmação recebido (SMTP Resend); `/admin/produtos` exibe 63/53/10.

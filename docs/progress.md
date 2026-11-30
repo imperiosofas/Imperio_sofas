@@ -331,3 +331,9 @@ Até que essas evidências existam, o projeto deve ser descrito como uma aplica�
 - Performance Advisor deixou de reportar FKs logísticas sem índice; 13 índices aparecem como não usados no ambiente de baixo tráfego. Security Advisor ainda lista funções `SECURITY DEFINER` e tabelas sem policy direta, revisadas como fronteiras fechadas e exercitadas por pgTAP; seguem também um finding de proteção contra senhas vazadas e uma policy permissiva duplicada preexistente em avaliações.
 - A criação de cotações pelo runtime local segue bloqueada: `SUPABASE_SECRET_KEY` está ausente. Todos os produtos continuam sem fornecedor; telefone oficial, política para múltiplas entregas e calendário de feriados continuam pendentes. Endereço também é repetido no fingerprint interno e precisa de decisão de retenção/remoção antes de operação real.
 - `ANALYTICS_FASE_2` continua pendente para depois de pedidos, frete, checkout e pagamentos. Sem commit, push, deploy, alteração MFA ou acesso à Vercel. Evidências e limitações: `docs/logistics/operations.md` e `docs/logistics/architecture.md`.
+
+## Ambiente de produção montado — 30/11/2026
+
+- Supabase `imperiosofas-prod` (São Paulo) com as 42 migrações, Auth/SMTP/modelos iguais ao TESTE, catálogo copiado (53 publicados, estoque provisório 10) e admin confirmado por e-mail.
+- Vercel `imperio-sofas-prod` (branch `main` = `b236d13`, região `gru1`, sem integração Supabase) no ar em `https://imperio-sofas-prod.vercel.app`, **checkout desligado**.
+- Detalhes, smoke test e bloqueios para abrir vendas: `docs/production/PRODUCTION_SETUP_2026-11-30.md`.
