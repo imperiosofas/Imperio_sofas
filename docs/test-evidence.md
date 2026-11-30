@@ -502,3 +502,16 @@ O aviso de hidratação observado no Brave aponta exclusivamente para `cz-shortc
 - Testes E2E locais anteriormente executados: 34/34 PASS; viewports cobertos de 320 a 1440 px. Esses testes precedem apenas as mudanças SQL e documentação desta conclusão. QA visual autenticado do Admin não foi realizado.
 - A criação real de cotação no site local não pôde ser validada porque a variável server-only `SUPABASE_SECRET_KEY` não está configurada nesta sessão. Nenhuma chave foi lida para logs ou escrita em documentos.
 - Nenhuma alteração foi feita em dados comerciais existentes. Sem commit, push, deploy, MFA ou Vercel. `ANALYTICS_FASE_2` permanece pendente.
+
+## Correção da integração Supabase ↔ Vercel — regressão de 30/11/2026
+
+- Staging: redeploy `GyM4qVVCi` (código `76aee25`), Ready em 30/11 ~16:28 UTC, com
+  `SUPABASE_SECRET_KEY` manual e sem variáveis da integração.
+- Smoke no `imperio-sofas-woad.vercel.app`: páginas públicas 200, inexistentes 404, imagem
+  `/media/catalog` 200 `image/webp`, webhook sem assinatura 401.
+- `pg_cron` `expire-pending-orders` de 16:30 UTC: Succeeded.
+- E2E QA (`tests/e2e-qa`, Local→TESTE): 92 PASS, 0 FAIL, sem resíduo (pedidos 2/2, produtos
+  63/63).
+- Fluxos (`scripts/audit/qa`, Local→TESTE): 47 PASS, 0 FAIL, estoque e preço restaurados.
+- Limitação: a chave secreta do staging não foi exercitada por fluxo hospedado. Registro
+  completo: `docs/production/SUPABASE_VERCEL_INTEGRATION_AUDIT.md` §7.

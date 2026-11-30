@@ -145,15 +145,15 @@ desta etapa: deploy `ec73c43` "Ready" (só o projeto do time reportou — a land
 
 ## Pendências
 
-| Item                                                                                   | Depende de                                                       |
-| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Passos A–C (chaves legadas, JWT antigo)                                                | sua autorização                                                  |
-| Conferir para qual projeto aponta a integração (revelar valor exige código por e-mail) | você                                                             |
-| Proteção de branch (`main`/`staging`)                                                  | você (admin do GitHub)                                           |
-| Repositório privado                                                                    | Vercel Pro antes                                                 |
-| 2FA nas contas                                                                         | você e o cliente                                                 |
-| `CRON_SECRET` do staging provavelmente vazio/curto (rota 503)                          | você (opcional; `pg_cron` já expira pedidos)                     |
-| Valor de `RESEND_API_KEY` no staging                                                   | NÃO VERIFICADO — será tratado na etapa 2 (homologação de e-mail) |
+| Item                                                                                       | Depende de                                                       |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| Passos A, B e C **executados** (27/11)                                                     | —                                                                |
+| Integração Supabase ↔ Vercel: conexão do staging **apagada**, senha TESTE resetada (30/11) | — (ver `SUPABASE_VERCEL_INTEGRATION_AUDIT.md` §7)                |
+| Proteção de branch (`main`/`staging`)                                                      | você (admin do GitHub)                                           |
+| Repositório privado                                                                        | Vercel Pro antes                                                 |
+| 2FA nas contas                                                                             | você e o cliente                                                 |
+| `CRON_SECRET` do staging provavelmente vazio/curto (rota 503)                              | você (opcional; `pg_cron` já expira pedidos)                     |
+| Valor de `RESEND_API_KEY` no staging                                                       | NÃO VERIFICADO — será tratado na etapa 2 (homologação de e-mail) |
 
 ---
 
@@ -194,7 +194,20 @@ E2E QA **92 PASS, 0 FAIL** (cadastro/login, catálogo, busca, favoritos, carrinh
 com retirada e pedido pendente, conta, troca de senha, admin, upload, erros), limpeza sem
 resíduo (pedidos 2/2, produtos 63/63).
 
-## Etapa B — proposta detalhada (NÃO executada, aguardando autorização)
+## Etapa B — EXECUTADA em 27/11 (~15:45 UTC, Supabase TESTE)
+
+> **Auditoria final (27/11):** ver `SECURITY_STAGE_B_AUDIT.md` — 0 usos das chaves legadas
+> em 24 h de logs, nenhum chamador interno; veredito **APROVADO** com condições.
+>
+> **Execução (27/11, autorizada):** projeto conferido (`imperiosofas` /
+> `qsafyqsskwbjnailgoev`); desativadas **somente** as chaves legadas `anon` e `service_role`
+> ("Disable JWT-based API keys"). Chaves novas, JWT Keys (HS256 **não** revogada), Vercel,
+> banco e código intocados. Validação: E2E QA **92/0**, QA de fluxos **47/0**, smoke do
+> staging OK, CEP 200, webhook sem assinatura 401, `pg_cron` de 15:50 **succeeded**, logs sem
+> nenhum 401. **Recuperação não foi necessária.** Detalhes e limitações (webhook MP completo
+> exige pagamento sandbox): `SECURITY_STAGE_B_AUDIT.md` §8.
+>
+> O texto abaixo é a proposta original, mantida como registro.
 
 ### O que seria desativado
 
@@ -236,7 +249,17 @@ de usuário (assinadas hoje com a chave ECC P-256), o painel do Supabase, Storag
   API keys**. As mesmas chaves voltam a funcionar (não são trocadas).
 - Nenhum dado é alterado; não há migração envolvida.
 
-### Etapa C (continua sem autorização)
+### Etapa C — EXECUTADA em 27/11 (~16:25:35 UTC, Supabase TESTE)
+
+> HS256 revogada com autorização; ECC (P-256) continua ativa; validação completa OK; sem
+> recuperação. **Achado:** a integração Supabase ↔ Vercel recriou variáveis legadas e
+> `POSTGRES_*` no staging depois das Etapas B e C — ver `SECURITY_STAGE_C_AUDIT.md` §7. O
+> texto abaixo é o registro original.
+
+> **27/11:** auditoria completa em `SECURITY_STAGE_C_AUDIT.md` e histórico consolidado em
+> `SECURITY_FULL_HISTORY_2026-11-27.md`. **Correção:** pela documentação atual da Supabase a
+> revogação é **reversível com ressalvas** (chave revogada → standby → promover), não
+> "irreversível" como escrito abaixo; a reversão não foi testada.
 
 Revogar a chave HS256 "Previous" em Settings → JWT Keys. **Irreversível**: invalida qualquer
 token assinado com o segredo antigo, inclusive as chaves legadas. Só depois de B validada.
