@@ -35,3 +35,17 @@
 
 - Política de Privacidade: minuta do cliente incorporada (Mercado Pago, Bling, bases legais, direitos, segurança, contato). Mantido só o que o site faz hoje: login obrigatório, apenas cookies essenciais, sem caixa de promoções por WhatsApp (se for criada, a política precisa ganhar a seção de consentimento). Pendente: revisão jurídica.
 - Produtos a ocultar (sem excluir; estoque da Valle oscila): Rack Baru, Colchão Casal Tecnopedic, Guarda-roupa Dinamarca 4 Portas, Colchão Casal Hotel Paropas 2026, Cadeira Escritório, Guarda-roupa Paraty 3 Portas, Sofá Madri, Sofá Salvador, Sofá Império (o cliente falou em 8 mas listou 9; confirmar).
+
+## Respostas de 03/12/2026
+
+- **Parcelamento:** até 12x no cartão.
+- **Boleto:** não aceitar (Pix e cartão apenas).
+- **Pix:** 10% de desconto. O cliente também disse "pegar o valor de juros, fazer ele vezes 12 e, se for no Pix, faz 10% a menos" — **interpretação pendente de confirmação** (se o preço exibido passa a embutir os juros do 12x). Nada foi alterado nos preços.
+- **Credenciais de produção do Mercado Pago e chave Pix:** o cliente está providenciando.
+- **E-mail que recebe os pedidos novos:** o e-mail oficial da loja, `imperiosofas20@gmail.com` (já é o padrão de `STORE_NOTIFY_EMAIL`).
+- **E-mails ao cliente:** confirmação e atualização do status do pedido, desde que sem custo relevante (Resend gratuito até 3.000 e-mails/mês).
+- **Quem acompanha os pedidos:** o próprio cliente (lojista), pelo admin.
+- **Bling / NF-e:** fica para depois do lançamento; a nota continua sendo emitida como a loja já faz hoje.
+- **Estoque:** não há acesso ao estoque dos fornecedores em tempo real; o site do fornecedor só indica ativo/esgotado e produtos esgotados somem de lá. Precisa de uma solução própria (pendente).
+- **Preços e produtos:** o lojista vai revisar no admin.
+- **Entrega:** o responsável vai alinhar com o cliente; a logística atual do código continua valendo.

@@ -263,6 +263,36 @@ test("a pickup order has no freight lines", () => {
   assert.equal("payer" in preference, false);
 });
 
+test("the preference caps installments at 12 and excludes boleto/cash types but keeps Pix and cards", () => {
+  const preference = buildPreference(
+    {
+      id: "33333333-3333-4333-8333-333333333333",
+      orderNumber: 1003,
+      email: null,
+      items: [{ name: "Poltrona Josy", quantity: 1, unitPriceCents: 39900 }],
+      freightCents: 0,
+      floorChargeCents: 0,
+      expiresAt: "2026-10-28T20:00:00.000Z",
+    },
+    {
+      notification: "https://loja.example/n",
+      success: "https://loja.example/s",
+      pending: "https://loja.example/p",
+      failure: "https://loja.example/f",
+    },
+  );
+  assert.equal(preference.payment_methods.installments, 12);
+  const excluded = preference.payment_methods.excluded_payment_types.map(
+    (type) => type.id,
+  );
+  assert.ok(excluded.includes("ticket"));
+  assert.ok(excluded.includes("atm"));
+  assert.equal(excluded.includes("bank_transfer"), false);
+  assert.equal(excluded.includes("credit_card"), false);
+  assert.equal(excluded.includes("debit_card"), false);
+  assert.equal(excluded.includes("account_money"), false);
+});
+
 test("APP_USR test-seller credentials open init_point; only legacy TEST- tokens use sandbox", async () => {
   const { selectCheckoutUrl } =
     await import("../src/features/checkout/mercadopago-map.ts");

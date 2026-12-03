@@ -1,3 +1,8 @@
+// Store decision (03/12/2026): cards up to 12 installments.
+export const MAX_INSTALLMENTS = 12;
+// Store decision (03/12/2026): no boleto or other cash-voucher types; Pix (bank_transfer) and cards stay.
+export const EXCLUDED_PAYMENT_TYPES = [{ id: "ticket" }, { id: "atm" }];
+
 export type InternalPaymentStatus =
   "pending" | "in_process" | "approved" | "rejected" | "cancelled" | "refunded";
 
@@ -89,6 +94,10 @@ export function buildPreference(order: PreferenceOrder, urls: PreferenceUrls) {
       failure: urls.failure,
     },
     auto_return: "approved",
+    payment_methods: {
+      installments: MAX_INSTALLMENTS,
+      excluded_payment_types: EXCLUDED_PAYMENT_TYPES,
+    },
     expires: true,
     expiration_date_to: order.expiresAt,
     statement_descriptor: "IMPERIO SOFAS",
