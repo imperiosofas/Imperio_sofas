@@ -99,5 +99,9 @@ export async function POST(request: NextRequest) {
   // The Resend Idempotency-Key keeps it to one e-mail per order.
   if (outcome === "paid" || outcome === "paid_late")
     after(() => sendOrderEmail(orderId.data, "paid"));
+  // Refund made at the provider: the e-mail sender re-checks that the order
+  // is really "refunded" (the RPC reports "refunded" for the payment itself).
+  if (outcome === "refunded")
+    after(() => sendOrderEmail(orderId.data, "refunded"));
   return respond(200, { outcome });
 }

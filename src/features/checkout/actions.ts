@@ -178,7 +178,11 @@ export async function cancelOrderAction(orderId: string) {
   const session = await getVerifiedCustomerSession();
   if (!session) redirect("/conta");
   if (!z.string().uuid().safeParse(orderId).success) return;
-  await session.client.rpc("cancel_my_order", { p_order_id: orderId });
+  const { data: cancelled } = await session.client.rpc("cancel_my_order", {
+    p_order_id: orderId,
+  });
+  // false = nothing changed (already paid, cancelled or expired): no e-mail.
+  if (cancelled === true) after(() => sendOrderEmail(orderId, "cancelled"));
   revalidatePath(`/pedido/${orderId}`);
   revalidatePath("/conta/pedidos");
   revalidatePath("/carrinho");

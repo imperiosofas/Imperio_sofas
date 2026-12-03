@@ -521,3 +521,10 @@ O aviso de hidratação observado no Brave aponta exclusivamente para `cz-shortc
 - `https://imperio-sofas-prod.vercel.app`: páginas públicas 200, produto inexistente 404, foto 200 `image/webp`, webhook 503 (pagamento não configurado), `x-vercel-id` em `gru1`.
 - Banco de produção: 42 migrações, 32 tabelas com RLS, bucket privado, cron ativo, `checkout_enabled=false`; catálogo 8/63/105/122.
 - Cadastro real do admin no site de produção com e-mail de confirmação recebido (SMTP Resend); `/admin/produtos` exibe 63/53/10.
+
+## Pagamento 12x sem boleto e e-mails de status — 03/12/2026
+
+- Preferência do Checkout Pro com `payment_methods.installments = 12` e `excluded_payment_types` = `ticket`, `atm` (Pix e cartões mantidos); teste em `tests/checkout-payments.test.mjs`.
+- Novos e-mails ao cliente: pronto para retirada, saiu para entrega, entregue (por grupo/fornecedor), cancelado e estornado; mapeamento em `src/features/email/order-email-triggers.ts`, testes em `tests/order-email*.test.mjs`. Expiração (pg_cron) não envia e-mail.
+- Resultado: 177/177 testes unitários, typecheck, lint e build OK. Entrega real pelo Resend ainda não testada.
+- Risco aceito: estorno registrado no admin e repetido pelo webhook após 24 h pode gerar dois e-mails de estorno (idempotência do Resend dura ~24 h).

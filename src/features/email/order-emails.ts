@@ -9,12 +9,14 @@ import {
   type OrderEmailData,
   type OrderEmailKind,
 } from "./order-email-content";
+import { groupStatusEmailKind } from "./order-email-triggers";
 
 const RESEND_URL = "https://api.resend.com/emails";
 const DEFAULT_FROM = "Império Sofás <pedidos@imperiosofas.com.br>";
 
 const row = z.object({
   id: z.string().uuid(),
+  status: z.string(),
   order_number: z.number(),
   customer_email: z.string().nullable(),
   customer_name: z.string().nullable(),
@@ -37,6 +39,8 @@ const row = z.object({
   withdrawal_reason: z.string().nullable(),
   order_groups: z.array(
     z.object({
+      id: z.string().uuid(),
+      status: z.string(),
       supplier_name: z.string(),
       fulfillment_mode: z.enum(["delivery", "pickup"]),
       pickup_label: z.string().nullable(),
@@ -68,7 +72,10 @@ function address(o: z.infer<typeof row>) {
     .join(" - ");
 }
 
-function toEmailData(o: z.infer<typeof row>): OrderEmailData {
+function toEmailData(
+  o: z.infer<typeof row>,
+  groups: z.infer<typeof row>["order_groups"],
+): OrderEmailData {
   return {
     id: o.id,
     number: o.order_number,
@@ -83,7 +90,8 @@ function toEmailData(o: z.infer<typeof row>): OrderEmailData {
     termsVersion: o.terms_version,
     withdrawalRequestedAt: o.withdrawal_requested_at,
     withdrawalReason: o.withdrawal_reason,
-    groups: o.order_groups.map((g) => ({
+    partial: groups.length < o.order_groups.length,
+    groups: groups.map((g) => ({
       supplierName: g.supplier_name,
       mode: g.fulfillment_mode,
       pickupLabel: g.pickup_label,
@@ -104,10 +112,16 @@ function toEmailData(o: z.infer<typeof row>): OrderEmailData {
  * and never blocks checkout or payment. Resend's Idempotency-Key makes a
  * repeated call (webhook retry, double click) deliver at most one message per
  * order and kind. Store copy goes to STORE_NOTIFY_EMAIL (default: COMPANY).
+ *
+ * Fulfilment updates (ready for pickup, out for delivery, delivered) are per
+ * group because an order can have one group per supplier that moves on its own:
+ * pass `groupId`, which scopes both the e-mail content and the idempotency key
+ * to that group so each supplier's update is sent once and none is swallowed.
  */
 export async function sendOrderEmail(
   orderId: string,
   kind: OrderEmailKind,
+  options: { groupId?: string } = {},
 ): Promise<"sent" | "skipped" | "failed"> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -120,13 +134,13 @@ export async function sendOrderEmail(
     const { data, error } = await service
       .from("orders")
       .select(
-        `id, order_number, customer_email, customer_name, items_subtotal_cents,
+        `id, status, order_number, customer_email, customer_name, items_subtotal_cents,
          freight_cents, floor_charge_cents, total_cents, payment_expires_at,
          paid_at, delivery_street, delivery_number, delivery_complement,
          delivery_neighborhood, delivery_city, delivery_state,
          delivery_postal_code, delivery_floor, terms_version,
          withdrawal_requested_at, withdrawal_reason,
-         order_groups (supplier_name, fulfillment_mode, pickup_label,
+         order_groups (id, status, supplier_name, fulfillment_mode, pickup_label,
            lead_min_business_days, lead_max_business_days,
            order_items (product_name, quantity, unit_price_cents, line_total_cents))`,
       )
@@ -142,9 +156,27 @@ export async function sendOrderEmail(
     const order = row.parse(data);
     if (!order.customer_email) return "skipped";
 
+    const groupId = options.groupId;
+    const groups = groupId
+      ? order.order_groups.filter((g) => g.id === groupId)
+      : order.order_groups;
+    if (groupId && groups.length === 0) {
+      console.error("order-email: group not found", { kind });
+      return "failed";
+    }
+
+    // Never announce a state the order is not in (stale webhook, retried
+    // action): the trigger sites fire after the change, this double-checks it.
+    const stale =
+      (kind === "cancelled" && order.status !== "cancelled") ||
+      (kind === "refunded" && order.status !== "refunded") ||
+      (groupId !== undefined &&
+        groups.some((g) => groupStatusEmailKind(g.status) !== kind));
+    if (stale) return "skipped";
+
     const email = buildOrderEmail(
       kind,
-      toEmailData(order),
+      toEmailData(order, groups),
       COMPANY,
       resolveAppUrl(process.env).toString(),
     );
@@ -154,13 +186,17 @@ export async function sendOrderEmail(
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "Idempotency-Key": `order-${kind}-${order.id}`,
+        "Idempotency-Key": groupId
+          ? `order-${kind}-${order.id}-${groupId}`
+          : `order-${kind}-${order.id}`,
       },
       body: JSON.stringify({
         from: process.env.RESEND_FROM_EMAIL || DEFAULT_FROM,
         to: [order.customer_email],
         // The store is copied on payments and withdrawals, which need action.
-        bcc: kind === "created" ? undefined : [storeCopy],
+        // Status updates are triggered by the store itself (admin panel) or
+        // by the customer (cancellation) and need no copy.
+        bcc: kind === "paid" || kind === "withdrawal" ? [storeCopy] : undefined,
         reply_to: COMPANY.email,
         subject: email.subject,
         html: email.html,

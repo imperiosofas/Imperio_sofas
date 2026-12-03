@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireCatalogAdmin } from "../../../../lib/supabase/admin-access";
 import { formatBrlFromCents } from "../../../../lib/money";
@@ -12,6 +13,8 @@ import {
   orderStatusLabel,
   orderStatusSchema,
 } from "../../../../features/checkout/types";
+import { sendOrderEmail } from "../../../../features/email/order-emails";
+import { groupStatusEmailKind } from "../../../../features/email/order-email-triggers";
 import styles from "../orders.module.css";
 
 export const metadata: Metadata = {
@@ -145,6 +148,11 @@ async function advanceGroup(formData: FormData) {
     p_status: next.data,
   });
   if (error) throw new Error("Não foi possível atualizar o andamento.");
+  // The RPC only succeeds for a valid transition, so the group really moved.
+  // One e-mail per group (supplier) and status.
+  const kind = groupStatusEmailKind(next.data);
+  if (kind)
+    after(() => sendOrderEmail(orderId.data, kind, { groupId: groupId.data }));
   revalidatePath(`/admin/pedidos/${orderId.data}`);
   revalidatePath("/admin/pedidos");
 }
@@ -160,12 +168,18 @@ async function registerRefund(formData: FormData) {
     .max(500)
     .safeParse(formData.get("reason"));
   if (!orderId.success || !reason.success) return;
-  const { error } = await client.rpc("admin_register_order_refund", {
-    p_order_id: orderId.data,
-    p_reason: reason.data,
-    p_restock: formData.get("restock") === "on",
-  });
+  const { data: registered, error } = await client.rpc(
+    "admin_register_order_refund",
+    {
+      p_order_id: orderId.data,
+      p_reason: reason.data,
+      p_restock: formData.get("restock") === "on",
+    },
+  );
   if (error) throw new Error("Não foi possível registrar o estorno.");
+  // The RPC returns false when nothing changed (already refunded, not paid).
+  if (registered === true)
+    after(() => sendOrderEmail(orderId.data, "refunded"));
   revalidatePath(`/admin/pedidos/${orderId.data}`);
   revalidatePath("/admin/pedidos");
 }
@@ -176,16 +190,23 @@ async function closeReview(formData: FormData) {
   const orderId = z.string().uuid().safeParse(formData.get("orderId"));
   if (!orderId.success) return;
   const reasonValue = formData.get("reason");
-  const { error } = await client.rpc("admin_close_needs_review_order", {
-    p_order_id: orderId.data,
-    p_confirm_refunded: formData.get("confirmRefunded") === "on",
-    p_reason:
-      typeof reasonValue === "string" ? reasonValue.trim().slice(0, 500) : null,
-  });
+  const { data: closed, error } = await client.rpc(
+    "admin_close_needs_review_order",
+    {
+      p_order_id: orderId.data,
+      p_confirm_refunded: formData.get("confirmRefunded") === "on",
+      p_reason:
+        typeof reasonValue === "string"
+          ? reasonValue.trim().slice(0, 500)
+          : null,
+    },
+  );
   if (error)
     throw new Error(
       "Não foi possível encerrar. Se houver pagamento aprovado, estorne no provedor e use “Registrar estorno”.",
     );
+  // Closing a needs_review order cancels it (status "cancelled"); false = no-op.
+  if (closed === true) after(() => sendOrderEmail(orderId.data, "cancelled"));
   revalidatePath(`/admin/pedidos/${orderId.data}`);
   revalidatePath("/admin/pedidos");
 }
