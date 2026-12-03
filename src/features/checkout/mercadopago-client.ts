@@ -23,6 +23,7 @@ const paymentResponse = z.object({
   currency_id: z.string().nullable().optional(),
   collector_id: z.union([z.number(), z.string()]).nullable().optional(),
   date_last_updated: z.string().nullable().optional(),
+  date_created: z.string().nullable().optional(),
 });
 export type MercadoPagoPayment = z.infer<typeof paymentResponse>;
 
@@ -103,6 +104,47 @@ export async function fetchPayment(
     if (!parsed.success)
       console.error("mercadopago: unexpected payment response");
     return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+const searchResponse = z.object({ results: z.array(z.unknown()) });
+
+/**
+ * Payments of one order, as reported by the provider. Returns null when the
+ * lookup fails (callers must not leak details); items that do not parse are
+ * dropped.
+ */
+export async function searchPaymentsByOrder(
+  config: MercadoPagoConfig,
+  orderId: string,
+): Promise<MercadoPagoPayment[] | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(orderId)) return null;
+  try {
+    const query = new URLSearchParams({
+      external_reference: orderId,
+      sort: "date_created",
+      criteria: "desc",
+    });
+    const response = await request(config, `/v1/payments/search?${query}`, {
+      method: "GET",
+    });
+    if (!response.ok) {
+      console.error("mercadopago: payment search failed", {
+        status: response.status,
+      });
+      return null;
+    }
+    const parsed = searchResponse.safeParse(await response.json());
+    if (!parsed.success) {
+      console.error("mercadopago: unexpected payment search response");
+      return null;
+    }
+    return parsed.data.results.flatMap((item) => {
+      const payment = paymentResponse.safeParse(item);
+      return payment.success ? [payment.data] : [];
+    });
   } catch {
     return null;
   }

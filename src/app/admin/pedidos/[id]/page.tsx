@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
@@ -13,6 +13,10 @@ import {
   orderStatusLabel,
   orderStatusSchema,
 } from "../../../../features/checkout/types";
+import { searchPaymentsByOrder } from "../../../../features/checkout/mercadopago-client";
+import { applyProviderPayment } from "../../../../features/checkout/payment-reconcile";
+import { sortPaymentsOldestFirst } from "../../../../features/checkout/mercadopago-map";
+import { getPaymentConfig } from "../../../../features/checkout/payment-service";
 import { sendOrderEmail } from "../../../../features/email/order-emails";
 import { groupStatusEmailKind } from "../../../../features/email/order-email-triggers";
 import styles from "../orders.module.css";
@@ -211,6 +215,71 @@ async function closeReview(formData: FormData) {
   revalidatePath("/admin/pedidos");
 }
 
+const PAYMENT_CHECK_STATUSES: ReadonlySet<string> = new Set([
+  "pending_payment",
+  "expired",
+  "cancelled",
+  "needs_review",
+]);
+
+const checkMessages: Record<string, { text: string; alert: boolean }> = {
+  ok: {
+    text: "Consulta feita no Mercado Pago. O pedido foi atualizado com o que o provedor informou.",
+    alert: false,
+  },
+  nenhum: {
+    text: "Nenhum pagamento deste pedido foi encontrado no Mercado Pago.",
+    alert: false,
+  },
+  indisponivel: {
+    text: "O Mercado Pago não está configurado neste ambiente, então a consulta não foi feita.",
+    alert: true,
+  },
+  erro: {
+    text: "Não foi possível consultar o Mercado Pago agora. Tente novamente em instantes.",
+    alert: true,
+  },
+};
+
+/**
+ * Re-checks the order at the provider when the webhook was missed. Every
+ * payment found goes through the same validation and idempotent RPC as the
+ * webhook, oldest first, so the final state is the provider's latest one and
+ * a duplicate payment is flagged by the database rather than hidden.
+ */
+async function checkPayment(formData: FormData) {
+  "use server";
+  await requireCatalogAdmin("/admin/pedidos");
+  const orderId = z.string().uuid().safeParse(formData.get("orderId"));
+  if (!orderId.success) return;
+  const config = getPaymentConfig();
+  let result: "ok" | "nenhum" | "indisponivel" | "erro";
+  if (config.status !== "ready" || config.provider !== "mercadopago") {
+    result = "indisponivel";
+  } else {
+    const payments = await searchPaymentsByOrder(config, orderId.data);
+    if (!payments) result = "erro";
+    else if (!payments.length) result = "nenhum";
+    else {
+      result = "ok";
+      let applied = 0;
+      for (const payment of sortPaymentsOldestFirst(payments)) {
+        if (payment.external_reference !== orderId.data) continue;
+        const outcome = await applyProviderPayment(payment, {
+          source: "admin",
+          expectedCollectorId: config.expectedCollectorId,
+        });
+        if (outcome.kind === "applied") applied += 1;
+        else if (outcome.kind !== "ignored") result = "erro";
+      }
+      if (result === "ok" && applied === 0) result = "nenhum";
+    }
+  }
+  revalidatePath(`/admin/pedidos/${orderId.data}`);
+  revalidatePath("/admin/pedidos");
+  redirect(`/admin/pedidos/${orderId.data}?consulta=${result}`);
+}
+
 function nextStep(
   status: z.infer<typeof groupStatusSchema>,
   mode: "delivery" | "pickup",
@@ -233,10 +302,15 @@ function whatsappLink(phone: string, orderNumber: number) {
 
 export default async function AdminOrderPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { id } = await params;
+  const { consulta } = await searchParams;
+  const feedback =
+    typeof consulta === "string" ? checkMessages[consulta] : undefined;
   if (!z.string().uuid().safeParse(id).success) notFound();
   const client = await requireCatalogAdmin(`/admin/pedidos/${id}`);
   const { data, error } = await client.rpc("admin_get_order", {
@@ -267,6 +341,15 @@ export default async function AdminOrderPage({
             : "Aceite dos termos não registrado"}
         </p>
       </div>
+
+      {feedback && (
+        <p
+          className={styles.section}
+          role={feedback.alert ? "alert" : "status"}
+        >
+          {feedback.text}
+        </p>
+      )}
 
       {order.payment_alert_at && (
         <p className={styles.section} role="alert">
@@ -494,6 +577,14 @@ export default async function AdminOrderPage({
 
           <section className={styles.section}>
             <h2>Pagamentos</h2>
+            {PAYMENT_CHECK_STATUSES.has(order.status) && (
+              <form action={checkPayment} className={styles.actions}>
+                <input type="hidden" name="orderId" value={order.id} />
+                <button type="submit">
+                  Consultar pagamento no Mercado Pago
+                </button>
+              </form>
+            )}
             {order.payments.length ? (
               <ul className={styles.timeline}>
                 {order.payments.map((payment, index) => (

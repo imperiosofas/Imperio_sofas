@@ -1,19 +1,12 @@
-import { NextResponse, after, type NextRequest } from "next/server";
-import { sendOrderEmail } from "../../../../features/email/order-emails";
-import { z } from "zod";
+import { NextResponse, type NextRequest } from "next/server";
 import { fetchPayment } from "../../../../features/checkout/mercadopago-client";
-import {
-  mapMercadoPagoStatus,
-  reaisToCents,
-} from "../../../../features/checkout/mercadopago-map";
 import { verifyMercadoPagoSignature } from "../../../../features/checkout/mercadopago-signature";
 import { getPaymentConfig } from "../../../../features/checkout/payment-service";
-import { createSupabaseServiceClient } from "../../../../lib/supabase/service";
+import { applyProviderPayment } from "../../../../features/checkout/payment-reconcile";
 
 export const dynamic = "force-dynamic";
 
 const MAX_BODY_BYTES = 16_384;
-const uuid = z.string().uuid();
 
 function respond(status: number, body: Record<string, unknown> = {}) {
   return NextResponse.json(body, {
@@ -66,42 +59,14 @@ export async function POST(request: NextRequest) {
   const payment = await fetchPayment(config, dataId);
   if (!payment) return respond(502);
 
-  const orderId = uuid.safeParse(payment.external_reference);
-  const status = mapMercadoPagoStatus(payment.status);
-  const cents = reaisToCents(payment.transaction_amount);
-  const collectorMatches =
-    !config.expectedCollectorId ||
-    String(payment.collector_id ?? "") === config.expectedCollectorId;
-  if (
-    !orderId.success ||
-    !status ||
-    cents === null ||
-    payment.currency_id !== "BRL" ||
-    !collectorMatches
-  )
-    return respond(200, { ignored: true });
-
-  const service = createSupabaseServiceClient();
-  if (!service) return respond(503);
-  const { data, error } = await service.rpc("order_apply_payment_event", {
-    p_provider: "mercadopago",
-    p_event_id: `${payment.id}:${payment.status}:${payment.date_last_updated ?? ""}`,
-    p_order_id: orderId.data,
-    p_provider_payment_id: String(payment.id),
-    p_status: status,
-    p_amount_cents: cents,
+  const result = await applyProviderPayment(payment, {
+    source: "webhook",
+    expectedCollectorId: config.expectedCollectorId,
   });
+  if (result.kind === "ignored") return respond(200, { ignored: true });
+  if (result.kind === "unavailable") return respond(503);
   // A failure here must be retried by the provider.
-  if (error) return respond(500);
-  const outcome = (data as { outcome?: string } | null)?.outcome ?? null;
-  // Only the transition to paid sends the e-mail (duplicates are "already_paid").
-  // A late payment that still found stock ("paid_late") is a paid order too.
-  // The Resend Idempotency-Key keeps it to one e-mail per order.
-  if (outcome === "paid" || outcome === "paid_late")
-    after(() => sendOrderEmail(orderId.data, "paid"));
-  // Refund made at the provider: the e-mail sender re-checks that the order
-  // is really "refunded" (the RPC reports "refunded" for the payment itself).
-  if (outcome === "refunded")
-    after(() => sendOrderEmail(orderId.data, "refunded"));
+  if (result.kind === "error") return respond(500);
+  const outcome = result.outcome;
   return respond(200, { outcome });
 }

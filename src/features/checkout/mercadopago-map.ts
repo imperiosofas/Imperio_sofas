@@ -1,3 +1,6 @@
+import { z } from "zod";
+import type { MercadoPagoPayment } from "./mercadopago-client";
+
 // Store decision (03/12/2026): cards up to 12 installments.
 export const MAX_INSTALLMENTS = 12;
 // Store decision (03/12/2026): no boleto or other cash-voucher types; Pix (bank_transfer) and cards stay.
@@ -119,4 +122,80 @@ export function selectCheckoutUrl(
   if (accessToken.startsWith("TEST-") && preference.sandbox_init_point)
     return preference.sandbox_init_point;
   return preference.init_point;
+}
+
+const uuid = z.string().uuid();
+
+export type ValidatedPayment = {
+  orderId: string;
+  status: InternalPaymentStatus;
+  amountCents: number;
+};
+
+export type PaymentRejection =
+  | "invalid_order_reference"
+  | "unknown_status"
+  | "invalid_amount"
+  | "invalid_currency"
+  | "collector_mismatch";
+
+/**
+ * Pure validation of a provider payment against our expectations. Never trusts
+ * the payment before this passes (reference, status, amount, currency, collector).
+ */
+export function validateProviderPayment(
+  payment: MercadoPagoPayment,
+  expectedCollectorId?: string | null,
+):
+  | { ok: true; value: ValidatedPayment }
+  | { ok: false; reason: PaymentRejection } {
+  const reference = uuid.safeParse(payment.external_reference);
+  if (!reference.success)
+    return { ok: false, reason: "invalid_order_reference" };
+  const status = mapMercadoPagoStatus(payment.status);
+  if (!status) return { ok: false, reason: "unknown_status" };
+  const amountCents = reaisToCents(payment.transaction_amount);
+  if (amountCents === null) return { ok: false, reason: "invalid_amount" };
+  if (payment.currency_id !== "BRL")
+    return { ok: false, reason: "invalid_currency" };
+  if (
+    expectedCollectorId &&
+    String(payment.collector_id ?? "") !== expectedCollectorId
+  )
+    return { ok: false, reason: "collector_mismatch" };
+  return { ok: true, value: { orderId: reference.data, status, amountCents } };
+}
+
+/** Event id sent to the RPC; replays of the same payment state are absorbed. */
+export function providerEventId(payment: MercadoPagoPayment): string {
+  return `${payment.id}:${payment.status}:${payment.date_last_updated ?? ""}`;
+}
+
+function time(value: string | null | undefined): number {
+  const parsed = value ? Date.parse(value) : NaN;
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/** Oldest to newest by creation date, so the last applied state is the latest. */
+export function sortPaymentsOldestFirst(
+  payments: MercadoPagoPayment[],
+): MercadoPagoPayment[] {
+  return payments
+    .map((payment, index) => ({ payment, index }))
+    .sort(
+      (a, b) =>
+        time(a.payment.date_created) - time(b.payment.date_created) ||
+        a.index - b.index,
+    )
+    .map(({ payment }) => payment);
+}
+
+/** The most relevant payment: an approved one if any, else the latest. */
+export function selectRelevantPayment(
+  payments: MercadoPagoPayment[],
+): MercadoPagoPayment | null {
+  const sorted = sortPaymentsOldestFirst(payments);
+  const latest = sorted[sorted.length - 1] ?? null;
+  const approved = sorted.filter((payment) => payment.status === "approved");
+  return approved[approved.length - 1] ?? latest;
 }
