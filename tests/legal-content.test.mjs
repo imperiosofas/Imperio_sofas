@@ -73,3 +73,9 @@ test("terms state both supplier lead times", () => {
   assert.match(text, /Valle: até 7 dias úteis/);
   assert.match(text, /Mundial: de 30 a 45 dias úteis/);
 });
+
+test("lead times count from payment confirmation, as the system does", () => {
+  const text = allText(terms);
+  assert.match(text, /a partir da confirmação do pagamento/);
+  assert.doesNotMatch(text, /contados a partir da confirmação do pedido/);
+});

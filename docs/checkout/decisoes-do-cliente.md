@@ -49,3 +49,5 @@
 - **Estoque:** não há acesso ao estoque dos fornecedores em tempo real; o site do fornecedor só indica ativo/esgotado e produtos esgotados somem de lá. Precisa de uma solução própria (pendente).
 - **Preços e produtos:** o lojista vai revisar no admin.
 - **Entrega:** o responsável vai alinhar com o cliente; a logística atual do código continua valendo.
+- **Atualização 03/12 (tarde):** o desconto de 10% no Pix fica **para depois**; por ora, preço único. Os **juros do parcelamento são pagos pelo comprador** (parcelamento com acréscimo do Mercado Pago), não pela loja — não ativar "parcelamento sem juros" na conta.
+- **2FA (03/12):** por decisão do responsável, **sem 2FA** nas contas de desenvolvedor (Vercel, GitHub, Supabase, Resend) e **sem 2FA para compradores** no site (público mais velho). Risco aceito: o acesso às contas depende só da senha/login social; recomendação registrada de usar passkey no futuro.

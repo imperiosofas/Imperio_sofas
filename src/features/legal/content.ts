@@ -27,9 +27,9 @@ const contactBullets = [
   `Telefone/WhatsApp: ${COMPANY.phone}`,
 ];
 
-export const TERMS_UPDATED_AT = "30 de outubro de 2026";
+export const TERMS_UPDATED_AT = "3 de dezembro de 2026";
 // Stored on each order; bump together with TERMS_UPDATED_AT when the terms change.
-export const TERMS_VERSION = "2026-10-30";
+export const TERMS_VERSION = "2026-12-03";
 
 export const terms: LegalDocument = {
   slug: "termos",
@@ -73,7 +73,7 @@ export const terms: LegalDocument = {
       title: "",
       paragraphs: [
         "Para os produtos Mundial, após a chegada à Império Sofás, a entrega será realizada em até 7 dias úteis, dentro do prazo total informado.",
-        "Os prazos são contados a partir da confirmação do pedido, excluindo sábados, domingos e feriados.",
+        "Os prazos são contados a partir da confirmação do pagamento, excluindo sábados, domingos e feriados.",
         "O frete será calculado e informado antes da finalização da compra. Eventuais atrasos serão comunicados ao cliente, respeitando os direitos previstos na legislação.",
       ],
     },
