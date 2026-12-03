@@ -337,3 +337,8 @@ Até que essas evidências existam, o projeto deve ser descrito como uma aplica�
 - Supabase `imperiosofas-prod` (São Paulo) com as 42 migrações, Auth/SMTP/modelos iguais ao TESTE, catálogo copiado (53 publicados, estoque provisório 10) e admin confirmado por e-mail.
 - Vercel `imperio-sofas-prod` (branch `main` = `b236d13`, região `gru1`, sem integração Supabase) no ar em `https://imperio-sofas-prod.vercel.app`, **checkout desligado**.
 - Detalhes, smoke test e bloqueios para abrir vendas: `docs/production/PRODUCTION_SETUP_2026-11-30.md`.
+
+## Pré-lançamento — 03/12/2026
+
+- Cartão até 12x (juros do comprador), sem boleto; e-mails de status do pedido; e-mail à loja em nova cotação de frete; botão "Consultar pagamento no Mercado Pago" no admin; Termos com prazo contado do pagamento (`TERMS_VERSION` 2026-12-03); Sentry opcional (desligado sem DSN) e `/api/health`.
+- Staging `1e10de4`: CI verde, QA 92/0 e fluxos 47/0. Produção (`main` = `1e10de4`) publicada e conferida; checkout segue desligado aguardando credenciais de produção do Mercado Pago.
