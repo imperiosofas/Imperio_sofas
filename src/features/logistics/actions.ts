@@ -3,6 +3,7 @@
 import "server-only";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import {
   createSupabaseServiceClient,
@@ -23,6 +24,7 @@ import { logisticsQuoteRateLimiter } from "./quote-rate-limit.mjs";
 import { normalizeCustomerLogisticsQuote } from "./customer-quotes";
 import { executeWhenServiceConfigured } from "./quote-service-gate.mjs";
 import { interpretQuoteRpcResult } from "./quote-rpc-result.mjs";
+import { sendQuoteRequestedStoreEmail } from "../email/store-notifications";
 
 type ActionResult =
   | { status: "ok"; quoteId: string; whatsappUrl: string | null }
@@ -270,6 +272,31 @@ export async function createCustomerLogisticsQuote(
         "backend_unavailable",
         "Não foi possível registrar a cotação agora. Tente novamente em instantes.",
       );
+
+    // The RPC returns only the id, so a replay cannot be told apart here; the
+    // quote id in Resend's Idempotency-Key keeps the store e-mail to one.
+    const notifyQuoteId = rpcResult.quoteId;
+    const notifyItems = new Map<string, number>();
+    for (const item of projection.items) {
+      const supplier = item.supplierName ?? item.supplierCode ?? "Fornecedor";
+      notifyItems.set(
+        supplier,
+        (notifyItems.get(supplier) ?? 0) + item.quantity,
+      );
+    }
+    after(() =>
+      sendQuoteRequestedStoreEmail({
+        quoteId: notifyQuoteId,
+        city: postalLookup.city,
+        state: postalLookup.state,
+        postalCode: postalLookup.postalCode,
+        floor: addressInput.floor,
+        items: [...notifyItems].map(([supplier, quantity]) => ({
+          name: `Itens do fornecedor ${supplier}`,
+          quantity,
+        })),
+      }),
+    );
 
     revalidatePath("/carrinho");
     revalidatePath("/conta/entregas");
