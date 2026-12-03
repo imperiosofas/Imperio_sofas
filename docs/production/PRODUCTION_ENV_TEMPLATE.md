@@ -38,7 +38,8 @@ serviço).
 | Variável                                                            | Quando usar                                                                                                            | Quem            |
 | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------- |
 | `STORE_NOTIFY_EMAIL`                                                | E-mail da loja que recebe cópia dos pedidos. Sem ela, vai para o e-mail da empresa definido no código (aviso no check) | Cliente informa |
-| `SENTRY_DSN`                                                        | Monitoramento de erros (aviso no check se ausente)                                                                     | Você            |
+| `SENTRY_DSN`                                                        | Ativa o Sentry no servidor/edge (DSN do projeto). Sem ela o monitoramento fica desligado (aviso no check)              | Você            |
+| `NEXT_PUBLIC_SENTRY_DSN`                                            | Ativa o Sentry no navegador (pode ser o mesmo DSN; � p�blico por natureza). Sem ela, s� o servidor reporta             | Voc�            |
 | `NEXT_PUBLIC_AUTH_GOOGLE_ENABLED`, `NEXT_PUBLIC_AUTH_APPLE_ENABLED` | Só `true` depois de configurar o provedor no Supabase Auth. Hoje desligados                                            | Você            |
 
 ## Integração opcional: Bling (ERP)

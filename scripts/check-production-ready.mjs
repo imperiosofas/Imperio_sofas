@@ -101,7 +101,7 @@ export function checkProductionEnv(env) {
     );
   if (!filled(env, "SENTRY_DSN"))
     warnings.push(
-      "SENTRY_DSN ausente: erros de produção não serão monitorados.",
+      "SENTRY_DSN ausente: o Sentry está integrado, mas desligado; erros de produção não serão monitorados.",
     );
 
   return { skipped: false, errors, warnings };

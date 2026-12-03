@@ -34,6 +34,8 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   devIndicators: false,
   experimental: { serverActions: { bodySizeLimit: "11mb" } },
+  // Exposes APP_ENV to the browser Sentry init (a label only, not a secret).
+  env: { NEXT_PUBLIC_APP_ENV: process.env.APP_ENV ?? "" },
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   turbopack: { root: process.cwd() },
   // Catalog photos come from /media/catalog (same origin). Widths stop at

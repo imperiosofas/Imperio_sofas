@@ -528,3 +528,11 @@ O aviso de hidratação observado no Brave aponta exclusivamente para `cz-shortc
 - Novos e-mails ao cliente: pronto para retirada, saiu para entrega, entregue (por grupo/fornecedor), cancelado e estornado; mapeamento em `src/features/email/order-email-triggers.ts`, testes em `tests/order-email*.test.mjs`. Expiração (pg_cron) não envia e-mail.
 - Resultado: 177/177 testes unitários, typecheck, lint e build OK. Entrega real pelo Resend ainda não testada.
 - Risco aceito: estorno registrado no admin e repetido pelo webhook após 24 h pode gerar dois e-mails de estorno (idempotência do Resend dura ~24 h).
+
+## Itens de pré-lançamento 4 a 7 — 03/12/2026
+
+- **Cotação → e-mail à loja:** `createCustomerLogisticsQuote` agenda `sendQuoteRequestedStoreEmail` (sem dados pessoais do comprador; link para `/admin/entregas/solicitacoes`; idempotência `quote-requested-<id>`). Testes: `tests/store-notifications.test.mjs`.
+- **Termos:** prazo conta "da confirmação do pagamento"; `TERMS_VERSION` = `2026-12-03`. Teste em `tests/legal-content.test.mjs`.
+- **Consultar pagamento no admin:** botão em `/admin/pedidos/[id]` (pendente, expirado, cancelado, em revisão) busca os pagamentos do pedido na API do Mercado Pago e aplica pelo mesmo caminho do webhook (`applyProviderPayment`), com o mesmo event id. Webhook com os mesmos códigos de resposta. Testes: `tests/payment-reconcile.test.mjs`. A busca real na API não foi exercitada (sem credenciais de produção).
+- **Monitoramento:** `@sentry/nextjs` desligado sem `SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN`, sem PII; `global-error.tsx`; `/api/health` (200 ok / 503 degraded).
+- Verificação local: 186/186 testes, typecheck, lint (0 erros), `npm audit --omit=dev` 0, build OK; `next start`: `/api/health` 200 `no-store`, `/loja` 200, `/termos` com o texto novo, `/admin/pedidos` sem login → 307.
