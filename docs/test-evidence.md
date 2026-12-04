@@ -544,4 +544,4 @@ O aviso de hidratação observado no Brave aponta exclusivamente para `cz-shortc
 - Pedido nº 1001: cartão de crédito recusado pelo Mercado Pago (registrado como `rejected`); Pix aprovado → webhook → pedido `paid` às 17:46 UTC; estoque 1 → 0; e-mails "Recebemos seu pedido" e "Pagamento confirmado" recebidos.
 - Estorno feito no painel do Mercado Pago → webhook → pedido `refunded` às 18:40 UTC, sem ação manual no admin. 5 eventos de webhook registrados.
 - Produto de teste voltado a rascunho (página 404). Observação: a tela do Pix do Mercado Pago não redireciona sozinha (comportamento do provedor; o link "Voltar" leva ao pedido).
-- A confirmar: chegada do e-mail de estorno e da cópia em `imperiosofas20@gmail.com`; motivo da recusa do cartão (transação 193334586832 no painel do MP).
+- E-mail "Estorno registrado - pedido nº 1001" recebido pelo comprador. A confirmar: cópia em `imperiosofas20@gmail.com` e motivo da recusa do cartão (transação 193334586832 no painel do MP).
