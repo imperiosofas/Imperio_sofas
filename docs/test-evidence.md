@@ -536,3 +536,12 @@ O aviso de hidratação observado no Brave aponta exclusivamente para `cz-shortc
 - **Consultar pagamento no admin:** botão em `/admin/pedidos/[id]` (pendente, expirado, cancelado, em revisão) busca os pagamentos do pedido na API do Mercado Pago e aplica pelo mesmo caminho do webhook (`applyProviderPayment`), com o mesmo event id. Webhook com os mesmos códigos de resposta. Testes: `tests/payment-reconcile.test.mjs`. A busca real na API não foi exercitada (sem credenciais de produção).
 - **Monitoramento:** `@sentry/nextjs` desligado sem `SENTRY_DSN`/`NEXT_PUBLIC_SENTRY_DSN`, sem PII; `global-error.tsx`; `/api/health` (200 ok / 503 degraded).
 - Verificação local: 186/186 testes, typecheck, lint (0 erros), `npm audit --omit=dev` 0, build OK; `next start`: `/api/health` 200 `no-store`, `/loja` 200, `/termos` com o texto novo, `/admin/pedidos` sem login → 307.
+
+## Produção — primeira compra real + estorno (04/12/2026)
+
+- Variáveis do Mercado Pago de produção na Vercel (`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_ENV=live`, `MP_EXPECTED_COLLECTOR_ID`, `CRON_SECRET`, `APP_URL`, `RESEND_FROM_EMAIL`; Secret, só Production). Após o redeploy: webhook sem assinatura 401 (antes 503), cron sem/errado 401.
+- Produto interno "Produto Teste (não comprar)", R$ 1,00, 1 unidade, Vale/retirada, publicado só durante o teste. Checkout ligado 17:42 UTC e desligado 17:48 UTC.
+- Pedido nº 1001: cartão de crédito recusado pelo Mercado Pago (registrado como `rejected`); Pix aprovado → webhook → pedido `paid` às 17:46 UTC; estoque 1 → 0; e-mails "Recebemos seu pedido" e "Pagamento confirmado" recebidos.
+- Estorno feito no painel do Mercado Pago → webhook → pedido `refunded` às 18:40 UTC, sem ação manual no admin. 5 eventos de webhook registrados.
+- Produto de teste voltado a rascunho (página 404). Observação: a tela do Pix do Mercado Pago não redireciona sozinha (comportamento do provedor; o link "Voltar" leva ao pedido).
+- A confirmar: chegada do e-mail de estorno e da cópia em `imperiosofas20@gmail.com`; motivo da recusa do cartão (transação 193334586832 no painel do MP).
