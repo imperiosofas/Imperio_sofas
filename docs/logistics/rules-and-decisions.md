@@ -15,22 +15,30 @@ Produtos existentes começam sem fornecedor atribuído. Nenhum produto pode ser 
 
 ## Cobertura de entrega
 
-Inicialmente, somente estas cidades de SP foram autorizadas:
+Cidades de SP autorizadas (12 iniciais + 8 confirmadas pela loja em 10/12/2026; Moreira César é distrito de Pindamonhangaba e já está coberto):
 
-| Município           | Código IBGE |
-| ------------------- | ----------: |
-| Aparecida           |     3502507 |
-| Caçapava            |     3508504 |
-| Cachoeira Paulista  |     3508603 |
-| Guaratinguetá       |     3518404 |
-| Jacareí             |     3524402 |
-| Lorena              |     3527207 |
-| Pindamonhangaba     |     3538006 |
-| Potim               |     3540754 |
-| Roseira             |     3544301 |
-| São José dos Campos |     3549904 |
-| Taubaté             |     3554102 |
-| Tremembé            |     3554805 |
+| Município               | Código IBGE |
+| ----------------------- | ----------: |
+| Aparecida               |     3502507 |
+| Caçapava                |     3508504 |
+| Cachoeira Paulista      |     3508603 |
+| Guaratinguetá           |     3518404 |
+| Jacareí                 |     3524402 |
+| Lorena                  |     3527207 |
+| Pindamonhangaba         |     3538006 |
+| Potim                   |     3540754 |
+| Roseira                 |     3544301 |
+| São José dos Campos     |     3549904 |
+| Taubaté                 |     3554102 |
+| Tremembé                |     3554805 |
+| Campos do Jordão        |     3509700 |
+| Caraguatatuba           |     3510500 |
+| Cruzeiro                |     3513405 |
+| Guararema               |     3518305 |
+| Lavrinhas               |     3526605 |
+| Piquete                 |     3538501 |
+| Santo Antônio do Pinhal |     3548203 |
+| Ubatuba                 |     3555406 |
 
 O código e o nome do município devem ser tratados pelo identificador oficial do IBGE. Nenhuma outra cidade, ainda que esteja no estado de SP ou nas regiões comerciais citadas, deve ser habilitada por inferência. UF diferente de SP não recebe cotação de entrega.
 

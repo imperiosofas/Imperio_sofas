@@ -79,7 +79,7 @@ create temporary table logistics_test_pickup_mutations (
 grant select, insert on logistics_test_pickup_mutations to authenticated;
 
 select is((select count(*)::integer from public.logistics_suppliers), 2, 'exactly Vale and Mundial are seeded');
-select is((select count(*)::integer from public.logistics_areas), 12, 'only the twelve confirmed municipalities are seeded');
+select is((select count(*)::integer from public.logistics_areas), 20, 'only the twenty confirmed municipalities are seeded');
 select is((select city_name from public.logistics_areas where ibge_code = '3554102'), 'Taubaté', 'Taubaté is keyed by IBGE code 3554102');
 select is((select postal_code from public.logistics_pickup_locations l join public.logistics_suppliers s on s.id = l.supplier_id where s.code = 'VALE'), '12081-670', 'Vale pickup uses the supplied CEP');
 select is((select floor_charge_cents from public.logistics_settings where singleton), 1000, 'floor fee defaults to R$10.00');
@@ -345,7 +345,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"11111111-1111-4111-8111-111111111111","role":"authenticated","aal":"aal1"}', true);
 select is(jsonb_array_length(public.admin_list_logistics_suppliers()), 2, 'admin supplier list returns the two configured suppliers');
 select ok(jsonb_array_length(public.admin_list_logistics_products('TEST Logistics')) >= 2, 'admin product list filters by product data');
-select is(jsonb_array_length(public.admin_list_logistics_areas()), 12, 'admin area list contains only configured municipalities');
+select is(jsonb_array_length(public.admin_list_logistics_areas()), 20, 'admin area list contains only configured municipalities');
 select ok((public.admin_logistics_overview() ? 'quote_counts'), 'admin overview includes quote status counts');
 select is(public.admin_assign_product_supplier(
   'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', (select id from logistics_test_supplier_ids where code='VALE')
